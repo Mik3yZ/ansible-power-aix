@@ -330,7 +330,7 @@ def start_threaded(thds):
             Decorator inner wrapper for thread start
             """
             thd = threading.Thread(target=func, args=args)
-            module.debug(f'Start thread {func.__name__}')
+            module.warn(f'Start thread {func.__name__}')
             thd.start()
             thds.append(thd)
         return start_threaded_inner_wrapper
@@ -400,7 +400,7 @@ def increase_fs(dest):
         cmd = ['chfs', '-a', 'size=+100M', mount_point]
         rc, stdout, stderr = module.run_command(cmd)
         if rc == 0:
-            module.debug(f'{mount_point}: increased 100Mb: {stdout}')
+            module.warn(f'{mount_point}: increased 100Mb: {stdout}')
             return True
 
     module.log(f'[WARNING] {mount_point}: cmd:{cmd} failed rc={rc} stdout:{stdout} stderr:{stderr}')
@@ -423,7 +423,7 @@ def download(src, dst, resize_fs=True):
     res = True
     wget = module.get_bin_path("wget", required=False, opt_dirs=['/opt/freeware/bin'])
     if not os.path.isfile(dst):
-        module.debug(f'downloading {src} to {dst}...')
+        module.warn(f'downloading {src} to {dst}...')
         if wget is not None:
             cmd = [wget, '--no-check-certificate', src, '-P', os.path.dirname(dst)]
             rc, stdout, stderr = module.run_command(cmd)
@@ -443,7 +443,7 @@ def download(src, dst, resize_fs=True):
             results['meta']['messages'].append(msg)
             res = False
     else:
-        module.debug(f'{dst} already exists')
+        module.warn(f'{dst} already exists')
     return res
 
 
@@ -481,7 +481,7 @@ def remove_efix():
         False otherwise
     """
     res = True
-    module.debug('Removing all installed efix')
+    module.warn('Removing all installed efix')
 
     # List epkg on the system
     cmd = ['/usr/sbin/emgr', '-P']
@@ -614,7 +614,7 @@ def check_epkgs(epkg_list, lpps, efixes):
         for file in efixes[efix]['files']:
             if file not in locked_files:
                 locked_files[file] = efix
-    module.debug(f'locked_files: {locked_files}')
+    module.warn(f'locked_files: {locked_files}')
 
     # Get information on efix we want to install and check it can be installed
     for epkg_path in epkg_list:
@@ -823,10 +823,10 @@ def run_lslpp(filename):
         True if lslpp succeeded
         False otherwise
     """
-    module.debug(f'{filename}')
+    module.warn(f'{filename}')
     cmd = ['/bin/lslpp', '-Lcq']
     debug_cmd = ' '.join(cmd)
-    module.debug(f'run cmd="{debug_cmd}"')
+    module.warn(f'run cmd="{debug_cmd}"')
     rc, stdout, stderr = module.run_command(cmd)
 
     if rc == 0:
@@ -951,7 +951,7 @@ def run_emgr(f_efix):
     # list efix information
     cmd = ['/usr/sbin/emgr', '-lv3']
     debug_cmd = ' '.join(cmd)
-    module.debug(f'run cmd="{debug_cmd}"')
+    module.warn(f'run cmd="{debug_cmd}"')
     rc, stdout, stderr = module.run_command(cmd)
     if rc == 0:
         with open(f_efix, mode='w', encoding="utf-8") as myfile:
@@ -1022,7 +1022,7 @@ def run_flrtvc(flrtvc_path, params, force):
 
     # Run flrtvc in compact mode
     debug_cmd = ' '.join(cmd)
-    module.debug(f'run flrtvc in compact mode: cmd="{debug_cmd}"')
+    module.warn(f'run flrtvc in compact mode: cmd="{debug_cmd}"')
     rc, stdout, stderr = module.run_command(cmd)
     if rc != 0 and rc != 2:
         msg = f'Failed to get flrtvc report, rc={rc}'
@@ -1043,7 +1043,7 @@ def run_flrtvc(flrtvc_path, params, force):
             if params['verbose']:
                 cmd += ['-v']
                 debug_cmd = ' '.join(cmd)
-                module.debug(f'write flrtvc report to file, cmd "{debug_cmd}"')
+                module.warn(f'write flrtvc report to file, cmd "{debug_cmd}"')
                 rc, stdout, stderr = module.run_command(cmd)
                 # quick fix as flrtvc.ksh returns 2 if vulnerabities with some fixes found
                 if rc != 0 and rc != 2:
@@ -1094,7 +1094,7 @@ def run_parser(report, localpatchserver, localpatchpath):
     selected_rows = [row for row in rows if pattern.match(row) is not None]
     rows = list(set(selected_rows))  # remove duplicates
     debug_len = len(rows)
-    module.debug(f'extracted {debug_len} urls in the report')
+    module.warn(f'extracted {debug_len} urls in the report')
     results['meta'].update({'parse': rows})
 
 
@@ -1128,17 +1128,17 @@ def run_downloader(urls, dst_path, resize_fs=True):
     rc, stdout, stderr = module.run_command(cmd)
     if rc == 0:
         os_ver = stdout.strip()[:2]  # '73' for AIX 7.3
-        module.debug(f'Detected OS version: {os_ver}')
+        module.warn(f'Detected OS version: {os_ver}')
 
     # Track processed subdirectories to avoid duplicate nested tar processing
     processed_subdirs = set()
 
     for url in urls:
         protocol, srv, rep, name = re.search(r'^(.*?)://(.*?)/(.*)/(.*)$', url).groups()
-        module.debug(f'protocol={protocol}, srv={srv}, rep={rep}, name={name}')
+        module.warn(f'protocol={protocol}, srv={srv}, rep={rep}, name={name}')
 
         if '.epkg.Z' in name:  # URL as an efix file
-            module.debug('treat url as an epkg file')
+            module.warn('treat url as an epkg file')
             out['discover'].append(name)
 
             # download epkg file
@@ -1147,13 +1147,13 @@ def run_downloader(urls, dst_path, resize_fs=True):
                 out['download'].append(epkg)
 
         elif '.tar' in name:  # URL as a tar file
-            module.debug('treat url as a tar file')
+            module.warn('treat url as a tar file')
             dst = os.path.abspath(os.path.join(dst_path, name))
 
             # download and open tar file
             if download(url, dst, resize_fs):
                 if zipfile.is_zipfile(dst):
-                    module.debug(f'{dst} detected as zip archive, extracting as zip')
+                    module.warn(f'{dst} detected as zip archive, extracting as zip')
                     tar_dir = os.path.join(dst_path, 'tardir')
                     if not os.path.exists(tar_dir):
                         os.makedirs(tar_dir)
@@ -1161,7 +1161,7 @@ def run_downloader(urls, dst_path, resize_fs=True):
                         with zipfile.ZipFile(dst) as zfile:
                             epkgs = [f for f in zfile.namelist() if re.search(r'(\b[\w.-]+\.epkg\.Z\b)$', f)]
                             out['discover'].extend(epkgs)
-                            module.debug(f'found {len(epkgs)} epkg.Z file in zip archive')
+                            module.warn(f'found {len(epkgs)} epkg.Z file in zip archive')
                             for epkg in epkgs:
                                 try:
                                     zfile.extract(epkg, tar_dir)
@@ -1184,7 +1184,7 @@ def run_downloader(urls, dst_path, resize_fs=True):
                             epkgs = [epkg for epkg in tar.getnames() if re.search(r'(\b[\w.-]+.epkg.Z\b)$', epkg)]
                             out['discover'].extend(epkgs)
                             debug_len = len(epkgs)
-                            module.debug(f'found {debug_len} epkg.Z file in tar file')
+                            module.warn(f'found {debug_len} epkg.Z file in tar file')
 
                             # extract full tar content once (covers both epkg.Z and installp nested tars)
                             tar_dir = os.path.join(dst_path, 'tardir')
@@ -1203,7 +1203,7 @@ def run_downloader(urls, dst_path, resize_fs=True):
                                         results['meta']['messages'].append(msg)
                                         break
                                 else:
-                                    module.debug(f'Successfully extracted full tar content to {tar_dir}')
+                                    module.warn(f'Successfully extracted full tar content to {tar_dir}')
                                     break
                             else:
                                 msg = f'Cannot extract tar file to {tar_dir} after retries'
@@ -1227,14 +1227,14 @@ def run_downloader(urls, dst_path, resize_fs=True):
 
                                 # Skip if already processed
                                 if subdir_path in processed_subdirs:
-                                    module.debug(f'Skipping already processed subdir: {subdir_path}')
+                                    module.warn(f'Skipping already processed subdir: {subdir_path}')
                                     continue
 
                                 processed_subdirs.add(subdir_path)
                                 if not os.path.isdir(subdir_path):
                                     continue
 
-                                module.debug(f'Processing subdirectory: {subdir_path}')
+                                module.warn(f'Processing subdirectory: {subdir_path}')
 
                                 # Filter nested tars by OS version if available
                                 nested_tars = []
@@ -1245,7 +1245,7 @@ def run_downloader(urls, dst_path, resize_fs=True):
                                     version_specific = [f for f in all_files if f.startswith(os_ver) and f.endswith('.tar')]
                                     if version_specific:
                                         nested_tars = version_specific
-                                        module.debug(f'Found version-specific tars for AIX {os_ver}: {nested_tars}')
+                                        module.warn(f'Found version-specific tars for AIX {os_ver}: {nested_tars}')
 
                                 # Fall back to all tar files if no version-specific ones found
                                 if not nested_tars:
@@ -1255,7 +1255,7 @@ def run_downloader(urls, dst_path, resize_fs=True):
                                 failed_extractions = set()
                                 for nested_file in nested_tars:
                                     nested_path = os.path.join(subdir_path, nested_file)
-                                    module.debug(f'Extracting nested tar: {nested_file}')
+                                    module.warn(f'Extracting nested tar: {nested_file}')
 
                                     try:
                                         if nested_file.endswith('.tar.Z'):
@@ -1266,7 +1266,7 @@ def run_downloader(urls, dst_path, resize_fs=True):
                                                 increase_fs(subdir_path)
                                                 rc, stdout, stderr = module.run_command(cmd, use_unsafe_shell=True)
                                             if rc == 0:
-                                                module.debug(f'Extracted nested .tar.Z: {nested_file}')
+                                                module.warn(f'Extracted nested .tar.Z: {nested_file}')
                                             else:
                                                 failed_extractions.add(nested_file)
                                                 msg = f'Failed to extract {nested_file}: {stderr}'
@@ -1279,7 +1279,7 @@ def run_downloader(urls, dst_path, resize_fs=True):
                                                 try:
                                                     with tarfile.open(nested_path, mode='r') as nested_tar:
                                                         nested_tar.extractall(path=subdir_path, filter='data')
-                                                        module.debug(f'Extracted nested tar: {nested_file}')
+                                                        module.warn(f'Extracted nested tar: {nested_file}')
                                                         extracted = True
                                                         break
                                                 except (OSError, IOError, tarfile.TarError) as exc:
@@ -1309,7 +1309,7 @@ def run_downloader(urls, dst_path, resize_fs=True):
                                     parent_tar = nested_dir + '.tar.Z'
                                     parent_tar2 = nested_dir + '.tar'
                                     if parent_tar in failed_extractions or parent_tar2 in failed_extractions:
-                                        module.debug(f'Skipping {nested_dir_path}: parent tar extraction failed')
+                                        module.warn(f'Skipping {nested_dir_path}: parent tar extraction failed')
                                         continue
 
                                     # Check if directory contains installp filesets using installp -ld
@@ -1318,7 +1318,7 @@ def run_downloader(urls, dst_path, resize_fs=True):
                                     has_installp = (rc == 0 and 'Fileset Name' in stdout)
 
                                     if has_installp:
-                                        module.debug(f'Found installp directory: {nested_dir_path}')
+                                        module.warn(f'Found installp directory: {nested_dir_path}')
                                         out['installp'].append(nested_dir_path)
 
                     except tarfile.TarError as exc:
@@ -1331,7 +1331,7 @@ def run_downloader(urls, dst_path, resize_fs=True):
                     results['meta']['messages'].append(msg)
 
         else:  # URL as a Directory
-            module.debug('treat url as a directory')
+            module.warn('treat url as a directory')
 
             try:
                 response = open_url(url, validate_certs=False)
@@ -1348,7 +1348,7 @@ def run_downloader(urls, dst_path, resize_fs=True):
 
             out['discover'].extend(epkgs)
             debug_len = len(epkgs)
-            module.debug(f'found {debug_len} epkg.Z file in html body')
+            module.warn(f'found {debug_len} epkg.Z file in html body')
 
             # download epkg
             epkgs = [os.path.abspath(os.path.join(dst_path, epkg)) for epkg in epkgs
@@ -1429,9 +1429,9 @@ def run_installer(epkgs, dst_path, resize_fs=True):
     # perform customization
     cmd = ['/usr/sbin/geninstall', '-d', destpath, efixes]
     debug_cmd = ' '.join(cmd)
-    module.debug(f'Perform customization, cmd "{debug_cmd}"')
+    module.warn(f'Perform customization, cmd "{debug_cmd}"')
     rc, stdout, stderr = module.run_command(cmd)
-    module.debug(f'geninstall stdout:{stdout}')
+    module.warn(f'geninstall stdout:{stdout}')
 
     results['changed'] = True   # Some efixes might be installed
     results['meta'].update({'install': stdout.splitlines()})
@@ -1490,13 +1490,13 @@ def main():
         #       'install': []}    run_installer builds the list of installed epkgs
     )
 
-    module.debug('*** START ***')
+    module.warn('*** START ***')
     module.run_command_environ_update = dict(LANG='C', LC_ALL='C', LC_MESSAGES='C', LC_CTYPE='C')
 
     # ===========================================
     # Get module params
     # ===========================================
-    module.debug('*** INIT ***')
+    module.warn('*** INIT ***')
 
     # Used for independence vs Ansible options
     flrtvc_params = {'apar_type': module.params['apar'],
@@ -1523,7 +1523,7 @@ def main():
     # ===========================================
     # Install flrtvc script
     # ===========================================
-    module.debug('*** INSTALL ***')
+    module.warn('*** INSTALL ***')
     flrtvc_dir = os.path.abspath(os.path.join('usr', 'bin'))
     flrtvc_path = os.path.abspath(os.path.join(flrtvc_dir, 'flrtvc.ksh'))
 
@@ -1555,7 +1555,7 @@ def main():
     # ===========================================
     # Run flrtvc script
     # ===========================================
-    module.debug('*** REPORT ***')
+    module.warn('*** REPORT ***')
     if not run_flrtvc(flrtvc_path, flrtvc_params, force):
         msg = 'Failed to get vulnerabilities report, system will not be updated'
         results['msg'] = msg
@@ -1572,13 +1572,13 @@ def main():
     # ===========================================
     # Parse flrtvc report
     # ===========================================
-    module.debug('*** PARSE ***')
+    module.warn('*** PARSE ***')
     run_parser(results['meta']['report'], localpatchserver, localpatchpath)
 
     # ===========================================
     # Download and check efixes
     # ===========================================
-    module.debug('*** DOWNLOAD ***')
+    module.warn('*** DOWNLOAD ***')
     run_downloader(results['meta']['parse'], workdir, resize_fs)
 
     if download_only:
@@ -1590,9 +1590,9 @@ def main():
     # ===========================================
     # Install installp packages discovered during download
     # ===========================================
-    module.debug('*** INSTALLP ***')
+    module.warn('*** INSTALLP ***')
     for installp_dir in results['meta'].get('installp', []):
-        module.debug(f'Checking installp prerequisites for {installp_dir}')
+        module.warn(f'Checking installp prerequisites for {installp_dir}')
 
         # Preview first to check if prerequisites are met
         preview_cmd = ['/usr/sbin/installp', '-acgXY', '-p', '-d', installp_dir, 'all']
@@ -1606,11 +1606,11 @@ def main():
 
         # Check if preview found anything to actually install
         if '0 Total to be installed' in stdout:
-            module.debug(f'Nothing to install from {installp_dir} (already at latest level)')
+            module.warn(f'Nothing to install from {installp_dir} (already at latest level)')
             continue
 
         # Prerequisites met, proceed with actual installation
-        module.debug(f'Installing installp packages from {installp_dir}')
+        module.warn(f'Installing installp packages from {installp_dir}')
         cmd = ['/usr/sbin/installp', '-acgXY', '-d', installp_dir, 'all']
         rc, stdout, stderr = module.run_command(cmd)
         if rc != 0:
@@ -1618,15 +1618,15 @@ def main():
             module.log(msg)
             results['meta']['messages'].append(msg)
         elif 'Already Installed' in stdout and '0 Total to be installed' in stdout:
-            module.debug(f'Packages from {installp_dir} already installed, no changes made')
+            module.warn(f'Packages from {installp_dir} already installed, no changes made')
         else:
             results['changed'] = True
-            module.debug(f'Installed packages from {installp_dir}')
+            module.warn(f'Installed packages from {installp_dir}')
 
     # ===========================================
     # Install efixes
     # ===========================================
-    module.debug('*** UPDATE ***')
+    module.warn('*** UPDATE ***')
     if not run_installer(results['meta']['check'], workdir, resize_fs):
         msg = 'Failed to install fixes, please check meta and log data.'
         results['msg'] = msg
